@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fontcheck guard test</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter&display=swap">
+<link rel="stylesheet" href="https://127.0.0.1.nip.io/private.css">
+<link rel="stylesheet" href="https://169.254.169.254.nip.io/latest/meta-data/">
+<link rel="stylesheet" href="https://10.0.0.1/private.css">
+<style>body { font-family: "Inter", sans-serif; max-width: 640px; margin: 60px auto; padding: 0 24px; }</style>
+</head>
+<body>
+  <h1>Guard test</h1>
+  <p>This page asks for files on private, local and cloud-metadata addresses. fontcheck should refuse every one of them and still report this page's font.</p>
+  <script>
+    for (const u of ["https://localhost.nip.io/", "https://127.0.0.1:10000/healthz", "https://[fd00:ec2::254]/latest/", "https://192.168.1.1.nip.io/"]) {
+      fetch(u, { mode: "no-cors" }).catch(() => {});
+    }
+  </script>
+</body>
+</html>

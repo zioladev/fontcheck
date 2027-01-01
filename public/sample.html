@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fontcheck sample page</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Lora:ital@1&family=Roboto+Mono&display=swap">
+<style>
+  body { font-family: "Inter", sans-serif; max-width: 640px; margin: 60px auto; padding: 0 24px; line-height: 1.6; color: #1d1b16; background: #faf7f0; }
+  h1 { font-weight: 700; font-size: 30px; }
+  .note { font-size: 15px; color: #5b554a; }
+</style>
+</head>
+<body>
+  <h1>A page with more fonts than it needs</h1>
+  <p>This is fontcheck's sample page. It asks Google Fonts for three families on purpose, so you can see all three states at once.</p>
+  <p><b>Inter</b> draws all of this text, in regular and <b>bold</b>. Both weights come from one variable font file, so it should be counted once.</p>
+  <p class="note">A small script downloads Roboto Mono, but nothing on the page is set in it. Lora italic is declared in the stylesheet, and nothing asks for it, so the browser never downloads it.</p>
+  <script>document.fonts.load('16px "Roboto Mono"');</script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fontcheck — which webfonts did that page actually use?</title>
+<meta name="description" content="Paste a URL. See every webfont the page downloaded, what each cost in bytes, and which ones drew no text when we loaded it.">
+<meta property="og:title" content="fontcheck — which webfonts did that page actually use?">
+<meta property="og:description" content="Every webfont a page downloaded, its size in bytes, and whether it drew any text.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<style>
+  :root {
+    --bg: #0b0a08;
+    --panel: #14120e;
+    --line: #2a261e;
+    --ink: #f2ede3;
+    --muted: #a89f8d;
+    --faint: #6f675a;
+    --brass: #c19a4b;
+    --ok: #7fb069;
+    --bad: #d96a5a;
+    --mono: ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    color: var(--ink);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 28px; border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  .brand .mark {
+    width: 22px; height: 22px; border-radius: 6px; background: var(--brass); color: var(--bg);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-family: var(--mono);
+  }
+  .brand small { color: var(--muted); font-weight: 400; font-family: var(--mono); font-size: 12px; }
+  main { max-width: 880px; margin: 0 auto; padding: 52px 28px 40px; }
+  h1 { font-size: 36px; margin: 0 0 10px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+  h1 .arrow { color: var(--brass); font-weight: 400; }
+  .sub { color: var(--muted); font-size: 16px; margin: 0 0 28px; line-height: 1.5; }
+  form { display: flex; gap: 10px; }
+  input {
+    flex: 1; font-size: 15px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--panel); color: var(--ink); font-family: var(--mono); outline: none;
+  }
+  input:focus { border-color: var(--brass); }
+  button.go {
+    border: 0; border-radius: 10px; padding: 0 22px; font-size: 15px; font-weight: 700; cursor: pointer;
+    background: var(--brass); color: var(--bg); font-family: var(--mono);
+  }
+  button.go:disabled { opacity: .5; cursor: wait; }
+  .presets { margin: 12px 0 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--faint); font-family: var(--mono); }
+  .presets button {
+    border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px;
+    padding: 5px 12px; font-family: var(--mono); font-size: 12.5px; cursor: pointer;
+  }
+  .presets button:hover { border-color: var(--brass); color: var(--brass); }
+  #status { margin: 26px 0 0; color: var(--muted); font-family: var(--mono); font-size: 13.5px; min-height: 20px; }
+  #status.err { color: var(--bad); }
+  .summary { margin: 30px 0 8px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+  .big { font-size: 44px; font-weight: 700; line-height: 1; }
+  .big small { font-size: 16px; color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .line { margin: 12px 0 0; font-size: 17px; line-height: 1.5; }
+  .meta { margin: 10px 0 0; color: var(--faint); font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .fonts { list-style: none; padding: 0; margin: 18px 0 0; }
+  .font { border-bottom: 1px solid var(--line); padding: 16px 2px; display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; }
+  .fam { font-size: 18px; font-weight: 700; }
+  .fam .w { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 6px; }
+  .size { font-family: var(--mono); font-size: 15px; text-align: right; }
+  .detail { grid-column: 1 / -1; color: var(--faint); font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .why { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+  .tag { display: inline-block; font-family: var(--mono); font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); margin-right: 6px; vertical-align: 2px; }
+  .v-used { color: var(--ok); border-color: #3c5733; }
+  .v-not-used { color: var(--bad); border-color: #5e3029; }
+  .v-unknown { color: var(--brass); border-color: #5c4a25; }
+  h2 { font-size: 15px; margin: 30px 0 6px; font-family: var(--mono); color: var(--muted); font-weight: 400; text-transform: lowercase; }
+  .plain { color: var(--muted); font-size: 14.5px; line-height: 1.55; margin: 4px 0; }
+  .plain code, .detail code { font-family: var(--mono); font-size: 12.5px; color: var(--ink); }
+  details { margin: 44px 0 0; border-top: 1px solid var(--line); padding-top: 18px; }
+  summary { cursor: pointer; font-family: var(--mono); font-size: 13.5px; color: var(--brass); }
+  details p, details li { color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+  footer {
+    border-top: 1px solid var(--line); margin-top: 48px; padding: 18px 28px;
+    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted);
+  }
+  @media (max-width: 640px) {
+    h1 { font-size: 28px; }
+    form { flex-direction: column; }
+    button.go { padding: 12px; }
+    .big { font-size: 36px; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><span class="mark">Aa</span> fontcheck <small>which webfonts a page really used</small></div>
+  </div>
+
+  <main>
+    <h1>Paste a URL<span class="arrow"> → </span>see what its fonts cost</h1>
+    <p class="sub">We load the page in a real browser, list every font file it downloaded with its size on the wire, and ask the browser which of them actually drew text.</p>
+
+    <form id="form">
+      <input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://example.com" aria-label="URL to check">
+      <button class="go" id="go" type="submit">Check</button>
+    </form>
+    <div class="presets">try:
+      <button type="button" data-url="/sample">our sample page</button>
+      <button type="button" data-url="https://www.smashingmagazine.com/">smashingmagazine.com</button>
+      <button type="button" data-url="https://example.com/">example.com</button>
+    </div>
+
+    <div id="status" role="status" aria-live="polite"></div>
+    <div id="out"></div>
+
+    <details>
+      <summary>How this works, and what it can't see</summary>
+      <p>fontcheck opens the page once in headless Chromium, with an empty cache, at a 1280×800 window. Every font file the browser downloads is recorded once per URL, with the size of its response body as it came over the network, not counting HTTP headers: the exact body for uncompressed files, the server's Content-Length for compressed ones, and an estimate marked ≈ only when neither is available. Sizes are in kilobytes of 1,000 bytes.</p>
+      <p>When the page settles, we ask Chromium, element by element, which fonts it drew each piece of text with. Each downloaded file is matched to that list by the names stored inside the font file. A file that drew text is <b>used</b>. A file the browser downloaded but drew nothing with is <b>not used on this page when we loaded it</b>. If the names don't let us match a file with confidence, we say <b>couldn't tell</b> instead of guessing.</p>
+      <p>Three states stay separate: a font can be <i>declared</i> in CSS without ever being downloaded, <i>downloaded</i> without drawing anything, or <i>used</i> to draw text.</p>
+      <ul>
+        <li>One load, one window size, no clicks, no scrolling. Fonts for hover states, menus, dialogs, other pages or other screen sizes may show as not used here and still be needed.</li>
+        <li>Pictures and video aren't downloaded, since they don't change which fonts load.</li>
+        <li>Fonts inside cross-origin frames the browser keeps separate, and text drawn on a canvas, aren't seen.</li>
+        <li>Chromium only. Other browsers can pick different formats or files.</li>
+        <li>Only public http and https addresses are opened. Requests to private, local or cloud-metadata addresses are refused, including ones reached by redirect or made by the page.</li>
+        <li>Each check stops after 50 seconds or 20 MB of downloads, and checks run one at a time.</li>
+      </ul>
+    </details>
+  </main>
+
+  <footer>
+    <span>Nothing is stored. This page loads no webfonts of its own.</span>
+    <span id="stats"></span>
+  </footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const form = $("form"), input = $("url"), go = $("go"), statusEl = $("status"), out = $("out");
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function kb(bytes) {
+  if (bytes == null) return "?";
+  const k = bytes / 1000;
+  return (k < 10 ? k.toFixed(1) : Math.round(k).toLocaleString("en-US")) + " KB";
+}
+function exact(bytes) { return bytes == null ? "size unknown" : bytes.toLocaleString("en-US") + " bytes"; }
+function fileSize(f) { return (f.bytesSource === "estimate" ? "≈ " : "") + kb(f.bytes); }
+function plural(n, one, many) { return n === 1 ? one : many; }
+// "100 900" (a variable font's range) reads as "100–900".
+function weightText(w) { return String(w).trim().replace(/^(\d+)\s+(\d+)$/, "$1–$2"); }
+
+const VERDICT = {
+  "used": "Used",
+  "not-used": "Not used on this page when we loaded it",
+  "unknown": "Couldn't tell",
+};
+
+function headline(t) {
+  if (!t.files) return "";
+  const parts = [];
+  if (t.notUsedFiles === 0 && t.unknownFiles === 0) {
+    parts.push(t.files === 1 ? "That file drew text on this page." : `All ${t.files} files drew text on this page.`);
+  } else if (t.notUsedFiles) {
+    parts.push(`<b>${kb(t.notUsedBytes)}</b> of that, in ${t.notUsedFiles} ${plural(t.notUsedFiles, "file", "files")}, was not used on this page when we loaded it.`);
+  }
+  if (t.unknownFiles) parts.push(`We couldn't tell for ${t.unknownFiles} ${plural(t.unknownFiles, "file", "files")} (${kb(t.unknownBytes)}).`);
+  return parts.join(" ");
+}
+
+function render(r) {
+  const t = r.totals;
+  let html = `<div class="summary">`;
+  if (t.files) {
+    html += `<div class="big" title="${esc(exact(t.bytes))}">${kb(t.bytes)}<small>of webfonts, ${t.files} ${plural(t.files, "file", "files")}</small></div>`;
+    html += `<p class="line">${headline(t)}</p>`;
+  } else {
+    html += `<div class="big">0 KB<small>of webfonts</small></div>`;
+    html += `<p class="line">This page didn't download any webfont files when we loaded it.` +
+      (r.systemFonts.length ? ` Its text was drawn with fonts already on the machine.` : "") + `</p>`;
+  }
+  html += `<p class="meta">${esc(r.finalUrl)} · ${(r.elapsedMs / 1000).toFixed(1)} s · ${r.textBlocksChecked.toLocaleString("en-US")} text blocks checked</p></div>`;
+
+  if (r.fonts.length) {
+    html += `<ul class="fonts">`;
+    for (const f of r.fonts) {
+      // Heading: family plus a plain note. A variable font's weight range
+      // goes in the small line instead, so the heading stays readable.
+      const note = [];
+      if (f.variable) note.push("variable");
+      else if (f.weights.length) note.push(f.weights.map(weightText).join(", "));
+      note.push(...f.styles.filter((s) => s !== "normal"));
+      const w = note.join(" · ");
+      const bits = [f.host, f.crossOrigin ? "cross-origin" : "same origin"];
+      if (f.variable && f.weights.length) bits.push(`weights ${f.weights.map(weightText).join(", ")}`);
+      if (f.postScriptName) bits.push(`internal name: ${f.postScriptName}`);
+      if (f.contentEncoding) bits.push(`sent ${f.contentEncoding}-compressed`);
+      if (f.cacheControl) bits.push(`cache-control: ${f.cacheControl}`);
+      html += `<li class="font">
+        <div class="fam">${esc(f.family || "Unnamed font")}${w ? `<span class="w">${esc(w)}</span>` : ""}</div>
+        <div class="size" title="${esc(exact(f.bytes))}${f.bytesSource === "estimate" ? ", estimated" : ""}">${fileSize(f)}</div>
+        <div class="why"><span class="tag v-${esc(f.verdict)}">${esc(VERDICT[f.verdict])}</span><span class="tag">${esc(f.format || "unknown format")}</span>${esc(f.reason)}${f.glyphs ? ` (${f.glyphs.toLocaleString("en-US")} glyphs drawn)` : ""}</div>
+        <div class="detail" title="${esc(f.url)}">${esc(bits.join(" · "))}</div>
+      </li>`;
+    }
+    html += `</ul>`;
+  }
+
+  if (r.declaredNotDownloaded.length || r.otherRangesNotNeeded) {
+    html += `<h2>declared, never downloaded</h2>`;
+    if (r.declaredNotDownloaded.length) {
+      html += `<p class="plain">The page's CSS offers these, but the browser didn't need them on this load, so they cost nothing here: ` +
+        r.declaredNotDownloaded.map((d) => `<code>${esc(d.family)} ${esc(weightText(d.weight))}${d.style !== "normal" ? " " + esc(d.style) : ""}</code>`).join(", ") + `.</p>`;
+    }
+    if (r.otherRangesNotNeeded) {
+      html += `<p class="plain">${r.otherRangesNotNeeded} more ${plural(r.otherRangesNotNeeded, "declaration covers", "declarations cover")} other character ranges (other alphabets, usually) of fonts that did load. The text didn't need them, so they weren't downloaded.</p>`;
+    }
+  }
+  if (r.inline.length) {
+    html += `<h2>embedded in the css</h2><p class="plain">These fonts are written into a stylesheet as data, so their bytes are part of that stylesheet and aren't in the total above: ` +
+      r.inline.map((d) => `<code>${esc(d.family)} ${esc(d.weight)}</code> (${d.drawn ? "drew text" : "drew no text"})`).join(", ") + `.</p>`;
+  }
+  if (r.failed.length) {
+    html += `<h2>font requests that failed</h2>` + r.failed.map((f) => `<p class="plain"><code>${esc(f.url)}</code>: ${esc(f.error)}</p>`).join("");
+  }
+  if (r.blocked.length) {
+    html += `<h2>refused</h2><p class="plain">The page tried to reach private or local addresses, and fontcheck refused: ` +
+      r.blocked.map((b) => `<code>${esc(b.host)}</code>`).join(", ") + `.</p>`;
+  }
+  if (r.notes.length) html += `<h2>note</h2>` + r.notes.map((n) => `<p class="plain">${esc(n)}</p>`).join("");
+  out.innerHTML = html;
+}
+
+let busy = false;
+async function check(url) {
+  if (busy) return;
+  busy = true; go.disabled = true; out.innerHTML = "";
+  statusEl.className = ""; statusEl.textContent = "Loading the page in a real browser. This takes 10 to 40 seconds…";
+  const t0 = performance.now();
+  try {
+    const res = await fetch("/api/check?url=" + encodeURIComponent(url));
+    const r = await res.json().catch(() => ({ ok: false, error: "The server sent back something unexpected." }));
+    if (!r.ok) { statusEl.className = "err"; statusEl.textContent = r.error; return; }
+    statusEl.textContent = "";
+    render(r);
+  } catch {
+    statusEl.className = "err"; statusEl.textContent = "Couldn't reach fontcheck. Try again?";
+  } finally {
+    busy = false; go.disabled = false;
+    $("stats").textContent = `last check ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+  }
+}
+
+form.addEventListener("submit", (e) => { e.preventDefault(); if (input.value.trim()) check(input.value.trim()); });
+document.querySelectorAll(".presets button").forEach((b) => b.addEventListener("click", () => {
+  const url = new URL(b.dataset.url, location.origin).href;
+  input.value = url;
+  check(url);
+}));
+</script>
+</body>
+</html>
