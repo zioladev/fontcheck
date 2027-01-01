@@ -1,5 +1,5 @@
 # fontcheck 
-##part of the small utilities series. not agentic, just useful.
+## part of the small utilities series. not agentic, just useful.
 
 Paste a URL. See which webfonts the page actually downloaded, what each one cost in bytes, and which of them drew no text when we loaded it.
 
